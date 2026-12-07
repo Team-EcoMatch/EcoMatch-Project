@@ -3,14 +3,19 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, Leaf, ArrowRight, Eye, EyeOff, CheckCircle2, X, ArrowLeft, Check, ShieldCheck, Recycle, Building2, Users, TrendingUp } from 'lucide-vue-next';
+import { Loader2, Leaf, ArrowRight, Eye, EyeOff, CheckCircle2, X, ArrowLeft, Check, ShieldCheck, Recycle, Building2, Users, TrendingUp, MapPin } from 'lucide-vue-next';
 import { ref, computed, watch } from 'vue';
+import { useGeocoding } from '@/composables/useGeocoding';
 
 const page = usePage();
+const { geocodingLoading, geocodingError, programarBusqueda } = useGeocoding();
 
 const form = useForm({
     nombreEmpresa: '',
     direccion: '',
+    ciudad: '',
+    latitud: '' as number | '',
+    longitud: '' as number | '',
     telefono: '',
     tipoEmpresa: '',
     name: '',
@@ -18,6 +23,16 @@ const form = useForm({
     password: '',
     password_confirmation: '',
 });
+
+watch(
+    [() => form.direccion, () => form.ciudad],
+    ([nuevaDireccion, nuevaCiudad]) => {
+        programarBusqueda(nuevaDireccion, nuevaCiudad, (lat, lng) => {
+            form.latitud = lat;
+            form.longitud = lng;
+        });
+    },
+);
 
 const showPassword = ref(false);
 const showPasswordConfirmation = ref(false);
@@ -223,15 +238,41 @@ const submit = () => {
                                                 form.errors.nombreEmpresa }}</p>
                                         </div>
 
-                                        <div>
-                                            <Label for="direccion"
-                                                class="text-sm font-medium text-foreground">Dirección</Label>
-                                            <Input id="direccion" type="text" v-model="form.direccion" required
-                                                placeholder="Calle 123 #45-67"
-                                                class="h-12 mt-1 block w-full rounded-lg border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary" />
-                                            <p v-if="form.errors.direccion" class="text-xs text-destructive mt-1">{{
-                                                form.errors.direccion }}</p>
+                                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                            <div class="sm:col-span-2">
+                                                <div class="flex items-center justify-between">
+                                                    <Label for="direccion"
+                                                        class="text-sm font-medium text-foreground">Dirección</Label>
+                                                    <span v-if="geocodingLoading"
+                                                        class="text-xs text-primary animate-pulse">
+                                                        Calculando...
+                                                    </span>
+                                                </div>
+                                                <Input id="direccion" type="text" v-model="form.direccion" required
+                                                    placeholder="Calle 123 #45-67"
+                                                    class="h-12 mt-1 block w-full rounded-lg border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary" />
+                                                <p v-if="form.errors.direccion" class="text-xs text-destructive mt-1">{{
+                                                    form.errors.direccion }}</p>
+                                            </div>
+                                            <div>
+                                                <Label for="ciudad"
+                                                    class="text-sm font-medium text-foreground">Ciudad</Label>
+                                                <Input id="ciudad" type="text" v-model="form.ciudad"
+                                                    placeholder="Ej: Bogotá"
+                                                    class="h-12 mt-1 block w-full rounded-lg border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary" />
+                                                <p v-if="form.errors.ciudad" class="text-xs text-destructive mt-1">{{
+                                                    form.errors.ciudad }}</p>
+                                            </div>
                                         </div>
+
+                                        <div v-if="form.latitud && form.longitud"
+                                            class="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-500">
+                                            <MapPin class="h-3.5 w-3.5 shrink-0" />
+                                            <span>Ubicación detectada: {{ form.latitud }}, {{ form.longitud }}</span>
+                                        </div>
+                                        <p v-else-if="geocodingError" class="text-xs text-amber-500">
+                                            {{ geocodingError }}
+                                        </p>
 
                                         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                             <div>

@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ArrowLeft, Save, X, CheckCircle2, Building2, MapPin, Crosshair, Radio, Mail, Phone, Briefcase } from 'lucide-vue-next';
-import { ref, computed } from 'vue';
 import { dashboard } from '@/routes';
+import { ref, computed, watch } from 'vue';
+import { useGeocoding } from '@/composables/useGeocoding';
 
 interface Empresa {
     idempresa: number;
@@ -33,6 +34,7 @@ const dashboardUrl = computed(() =>
 const form = useForm({
     nombreEmpresa: props.empresa.nombreEmpresa,
     direccion: props.empresa.direccion,
+    ciudad: '',
     email: props.empresa.email,
     telefono: props.empresa.telefono,
     tipoEmpresa: props.empresa.tipoEmpresa,
@@ -44,6 +46,17 @@ const form = useForm({
 
 const showNotification = ref(false);
 const ubicacionLoading = ref(false);
+const { geocodingLoading, geocodingError, programarBusqueda } = useGeocoding();
+
+watch(
+    [() => form.direccion, () => form.ciudad],
+    ([nuevaDireccion, nuevaCiudad]) => {
+        programarBusqueda(nuevaDireccion, nuevaCiudad, (lat, lng) => {
+            form.latitud = lat;
+            form.longitud = lng;
+        });
+    },
+);
 
 function getAvatarColor(nombre: string): { gradient: string; text: string } {
     const colors = [
@@ -183,12 +196,28 @@ function submit() {
                             </div>
                         </div>
 
-                        <div>
-                            <Label for="direccion" class="text-muted-foreground mb-2 block">Dirección</Label>
-                            <Input id="direccion" v-model="form.direccion" placeholder="Calle 123 #45-67"
-                                class="bg-background border-border" />
-                            <p v-if="form.errors.direccion" class="text-destructive text-sm mt-1">{{
-                                form.errors.direccion }}</p>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                            <div class="md:col-span-2">
+                                <div class="flex items-center justify-between mb-2">
+                                    <Label for="direccion" class="text-muted-foreground block">Dirección</Label>
+                                    <span v-if="geocodingLoading" class="text-xs text-primary animate-pulse">
+                                        Calculando coordenadas...
+                                    </span>
+                                </div>
+                                <Input id="direccion" v-model="form.direccion"
+                                    placeholder="Ej: Calle 123 #45-67"
+                                    class="bg-background border-border" />
+                                <p v-if="geocodingError" class="text-amber-500 text-xs mt-1">{{ geocodingError }}</p>
+                                <p v-if="form.errors.direccion" class="text-destructive text-sm mt-1">
+                                    {{ form.errors.direccion }}
+                                </p>
+                            </div>
+                            <div>
+                                <Label for="ciudad" class="text-muted-foreground mb-2 block">Ciudad (para
+                                    ubicar)</Label>
+                                <Input id="ciudad" v-model="form.ciudad" placeholder="Ej: Bogotá"
+                                    class="bg-background border-border" />
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -199,7 +228,7 @@ function submit() {
                                 <Input id="email" type="email" v-model="form.email"
                                     class="bg-background border-border" />
                                 <p v-if="form.errors.email" class="text-destructive text-sm mt-1">{{ form.errors.email
-                                    }}</p>
+                                }}</p>
                             </div>
                             <div>
                                 <Label for="telefono" class="text-muted-foreground mb-2 flex items-center gap-1">
@@ -267,7 +296,7 @@ function submit() {
                                 <Input id="longitud" type="number" step="any" v-model.number="form.longitud"
                                     placeholder="-74.0721" class="bg-background border-border h-11" />
                                 <p v-if="form.errors.longitud" class="text-destructive text-xs">{{ form.errors.longitud
-                                    }}</p>
+                                }}</p>
                             </div>
                             <div class="space-y-1.5">
                                 <Label for="radioOperacion"
