@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { BookOpen, FolderGit2, LayoutGrid, PackageSearch, Search, Tags, ScanSearch } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onBeforeUnmount, onMounted, } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -16,6 +16,7 @@ import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 import { Boxes, Building, CheckCircle2, Inbox, MapPinned, Users, X, History, MessageSquare, BarChart3 } from 'lucide-vue-next';
 
+
 const page = usePage();
 
 const dashboardUrl = computed(() =>
@@ -24,6 +25,30 @@ const dashboardUrl = computed(() =>
 
 const idEmpresa = computed(() => page.props.auth?.user?.idempresa);
 
+const mensajesNoLeidos = ref<number>((page.props.mensajesNoLeidos as number) || 0);
+watch(
+    () => page.props.mensajesNoLeidos,
+    (nuevoTotal) => {
+        mensajesNoLeidos.value = (nuevoTotal as number) || 0;
+    },
+);
+const onMensajeNuevoSidebar = (e: any) => {
+    if (e.mensaje?.idEmisora !== idEmpresa.value) {
+        mensajesNoLeidos.value++;
+    }
+};
+onMounted(() => {
+    if (typeof window !== 'undefined' && window.Echo && idEmpresa.value) {
+        window.Echo.private(`empresa.${idEmpresa.value}`)
+            .listen('.mensaje.enviado', onMensajeNuevoSidebar);
+    }
+});
+onBeforeUnmount(() => {
+    if (typeof window !== 'undefined' && window.Echo && idEmpresa.value) {
+        window.Echo.private(`empresa.${idEmpresa.value}`)
+            .stopListening('.mensaje.enviado', onMensajeNuevoSidebar);
+    }
+});
 const mainNavItems = computed<NavItem[]>(() => {
     const items = [
         { title: 'Dashboard', href: dashboardUrl.value, icon: LayoutGrid },
@@ -31,7 +56,7 @@ const mainNavItems = computed<NavItem[]>(() => {
         { title: 'Mis Publicaciones', href: '/publicaciones', icon: Boxes },
         { title: 'Buscar Materiales', href: '/buscar', icon: ScanSearch },
         { title: 'Solicitudes', href: '/solicitudes', icon: Inbox },
-        { title: 'Chats', href: '/chats', icon: MessageSquare },
+        { title: 'Chats', href: '/chats', icon: MessageSquare, badge: mensajesNoLeidos.value },
         { title: 'Historial', href: '/historial', icon: History },
         { title: 'Mapa Interactivo', href: '/mapa', icon: MapPinned },
         { title: 'Reportes', href: '/reportes', icon: BarChart3 },

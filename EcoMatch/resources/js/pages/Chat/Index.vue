@@ -314,6 +314,22 @@ function marcarComoLeido() {
     }).catch(() => { });
 }
 
+const onEmpresaBloqueada = (data: any) => {
+    if (data.idempresa_bloqueada === props.empresaId) {
+        bloqueadoHaciaMi.value = true;
+        const motivoTexto = data.motivo && data.motivo !== 'Sin especificar' ? `\nMotivo: ${data.motivo}` : '';
+        mostrarToast(`🚫 ${data.nombreBloqueadora} te ha bloqueado.${motivoTexto}`, 'error', 8000);
+        newMessage.value = '';
+    }
+};
+
+const onEmpresaDesbloqueada = (data: any) => {
+    if (data.idempresa_bloqueada === props.empresaId) {
+        bloqueadoHaciaMi.value = false;
+        mostrarToast(`✅ ${data.nombreBloqueadora} te ha desbloqueado.`, 'success', 5000);
+    }
+};
+
 onMounted(() => {
     if (message) mostrarToast(message, 'success');
     if (error) mostrarToast(error, 'error');
@@ -331,20 +347,8 @@ onMounted(() => {
                 });
             });
         window.Echo.private(`empresa.${props.empresaId}`)
-            .listen('.empresa.bloqueada', (data: any) => {
-                if (data.idempresa_bloqueada === props.empresaId) {
-                    bloqueadoHaciaMi.value = true;
-                    const motivoTexto = data.motivo && data.motivo !== 'Sin especificar' ? `\nMotivo: ${data.motivo}` : '';
-                    mostrarToast(`🚫 ${data.nombreBloqueadora} te ha bloqueado.${motivoTexto}`, 'error', 8000);
-                    newMessage.value = '';
-                }
-            })
-            .listen('.empresa.desbloqueada', (data: any) => {
-                if (data.idempresa_bloqueada === props.empresaId) {
-                    bloqueadoHaciaMi.value = false;
-                    mostrarToast(`✅ ${data.nombreBloqueadora} te ha desbloqueado.`, 'success', 5000);
-                }
-            });
+            .listen('.empresa.bloqueada', onEmpresaBloqueada)
+            .listen('.empresa.desbloqueada', onEmpresaDesbloqueada);
     }
 });
 
@@ -352,7 +356,9 @@ onBeforeUnmount(() => {
     if (toastTimer.value) clearTimeout(toastTimer.value);
     if (typeof window !== 'undefined' && window.Echo) {
         window.Echo.leave(`chat.${props.solicitud.idsolicitud}`);
-        window.Echo.leave(`empresa.${props.empresaId}`);
+        window.Echo.private(`empresa.${props.empresaId}`)
+            .stopListening('.empresa.bloqueada', onEmpresaBloqueada)
+            .stopListening('.empresa.desbloqueada', onEmpresaDesbloqueada);
     }
 });
 

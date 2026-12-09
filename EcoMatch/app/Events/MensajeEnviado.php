@@ -23,8 +23,12 @@ class MensajeEnviado implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
+        $empresaReceptoraId = $this->solicitud->idEmpresaOrigen === $this->mensaje->idEmisora
+            ? $this->solicitud->idEmpresaDestino
+            : $this->solicitud->idEmpresaOrigen;
         return [
             new PrivateChannel('chat.' . $this->solicitud->idsolicitud),
+            new PrivateChannel('empresa.' . $empresaReceptoraId),
         ];
     }
 
@@ -33,6 +37,7 @@ class MensajeEnviado implements ShouldBroadcastNow
         return [
             'mensaje' => [
                 'idmensajes' => $this->mensaje->idmensajes,
+                'idsolicitud' => $this->solicitud->idsolicitud,
                 'idEmisora' => $this->mensaje->idEmisora,
                 'contenido' => $this->mensaje->contenido,
                 'tipo' => $this->mensaje->tipo,
