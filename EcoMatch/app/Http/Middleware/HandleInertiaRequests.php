@@ -68,9 +68,15 @@ class HandleInertiaRequests extends Middleware
             'mensajesNoLeidos' => $mensajesNoLeidos,
             'reverbConfig' => [
                 'key' => config('broadcasting.connections.reverb.key'),
-                'host' => config('broadcasting.connections.reverb.options.host') ?: parse_url(config('app.url'), PHP_URL_HOST),
-                'port' => config('broadcasting.connections.reverb.options.port') ?: 8080,
-                'scheme' => config('broadcasting.connections.reverb.options.scheme') ?: 'http',
+                'host' => app()->environment('production')
+                    ? parse_url(config('app.url'), PHP_URL_HOST)
+                    : (config('broadcasting.connections.reverb.options.host') ?: '127.0.0.1'),
+                'port' => app()->environment('production')
+                    ? 443
+                    : (config('broadcasting.connections.reverb.options.port') ?: 8080),
+                'scheme' => app()->environment('production')
+                    ? 'https'
+                    : (config('broadcasting.connections.reverb.options.scheme') ?: 'http'),
             ],
         ];
     }

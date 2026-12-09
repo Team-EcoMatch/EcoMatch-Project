@@ -17,7 +17,7 @@ interface Solicitud {
     idEmpresaDestino: number;
     mensaje: string;
     cantidad: number;
-    estado: 'Pendiente' | 'Aceptado' | 'Rechazado' | 'Completado';
+    estado: 'Pendiente' | 'Aceptado' | 'Rechazado' | 'Completado' | 'Cancelada';
     created_at: string;
     publicacion: {
         nombre: string;
@@ -112,6 +112,7 @@ function getEstadoBadge(estado: string) {
         'Aceptado': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
         'Rechazado': 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
         'Completado': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+        'Cancelada': 'bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20',
     };
     return map[estado] || 'bg-gray-500/10 text-gray-500 border-gray-500/20';
 }
@@ -134,6 +135,7 @@ const statusFilters = [
     { value: 'Aceptado', label: 'Aceptadas' },
     { value: 'Completado', label: 'Completadas' },
     { value: 'Rechazado', label: 'Rechazadas' },
+    { value: 'Cancelada', label: 'Canceladas' },
 ];
 </script>
 
@@ -311,9 +313,22 @@ const statusFilters = [
                                             <CheckCircle2 class="w-4 h-4 mr-1" />
                                             Marcar como Completado
                                         </Button>
+                                        <Button size="sm" variant="destructive"
+                                            @click="abrirConfirmacion(sol.idsolicitud, 'Cancelada')" class="w-full">
+                                            <XCircle class="w-4 h-4 mr-1" />
+                                            Cancelar intercambio
+                                        </Button>
                                     </div>
                                 </template>
-
+                                <template v-if="activeTab === 'enviadas'">
+                                    <div v-if="sol.estado === 'Pendiente' || sol.estado === 'Aceptado'" class="mt-3">
+                                        <Button size="sm" variant="destructive"
+                                            @click="abrirConfirmacion(sol.idsolicitud, 'Cancelada')" class="w-full">
+                                            <XCircle class="w-4 h-4 mr-1" />
+                                            Cancelar intercambio
+                                        </Button>
+                                    </div>
+                                </template>
                                 <div v-if="sol.estado === 'Aceptado' || sol.estado === 'Completado'"
                                     class="mt-3 border-t border-border pt-3">
                                     <Link :href="`/chat/${sol.idsolicitud}`">
@@ -351,17 +366,21 @@ const statusFilters = [
                     <AlertDialogTitle>
                         {{ accionPendiente?.nuevoEstado === 'Aceptado' ? 'Aceptar solicitud'
                             : accionPendiente?.nuevoEstado === 'Completado' ? 'Completar intercambio'
-                                : 'Rechazar solicitud' }}
+                                : accionPendiente?.nuevoEstado === 'Cancelada' ? 'Cancelar intercambio'
+                                    : 'Rechazar solicitud' }}
                     </AlertDialogTitle>
                     <AlertDialogDescription class="text-muted-foreground">
                         ¿Estás seguro de que deseas
-                        <strong>{{ accionPendiente?.nuevoEstado === 'Aceptado' ? `aceptar`
-                            : accionPendiente?.nuevoEstado === 'Completado' ? `marcar como completado` : `rechazar`
-                            }}</strong>
+                        <strong>{{ accionPendiente?.nuevoEstado === 'Aceptado' ? 'aceptar'
+                            : accionPendiente?.nuevoEstado === 'Completado' ? 'marcar como completado'
+                                : accionPendiente?.nuevoEstado === 'Cancelada' ? 'cancelar'
+                                    : 'rechazar' }}</strong>
                         esta solicitud de intercambio?
-                        {{ accionPendiente?.nuevoEstado === 'Completado' ? ` El material se registrará como
-                        intercambiado en los
-                        reportes.` : ` Esta acción actualizará el estado de forma inmediata.` }}
+                        {{ accionPendiente?.nuevoEstado === 'Completado'
+                            ? ' El material se registrará como intercambiado en los reportes.'
+                            : accionPendiente?.nuevoEstado === 'Cancelada'
+                                ? ' Si ya había sido aceptada, el stock se devolverá a la publicación.'
+                                : ' Esta acción actualizará el estado de forma inmediata.' }}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -374,7 +393,9 @@ const statusFilters = [
                             ? 'bg-blue-600 hover:bg-blue-700 text-white'
                             : 'bg-destructive hover:bg-destructive/90 text-destructive-foreground'">
                         Sí, {{ accionPendiente?.nuevoEstado === 'Aceptado' ? 'aceptar'
-                            : accionPendiente?.nuevoEstado === 'Completado' ? 'completar' : 'rechazar' }}
+                            : accionPendiente?.nuevoEstado === 'Completado' ? 'completar'
+                                : accionPendiente?.nuevoEstado === 'Cancelada' ? 'cancelar'
+                        : 'rechazar' }}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
