@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { MessageSquare, ArrowRight, Building, Search, X, CheckCheck } from 'lucide-vue-next';
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 
 const props = defineProps<{
     chats: any[];
@@ -12,17 +12,48 @@ const props = defineProps<{
 }>();
 
 const searchQuery = ref('');
+const chatsList = ref<any[]>([...props.chats]);
 
+watch(
+    () => props.chats,
+    (val) => {
+        chatsList.value = [...val];
+    },
+);
+const onMensajeEnviado = (e: any) => {
+    const msg = e.mensaje;
+    if (!msg || msg.idEmisora === props.empresaId) return;
+    const chat = chatsList.value.find((c) => c.idsolicitud === msg.idsolicitud);
+    if (chat) {
+        chat.mensajes_no_leidos = (chat.mensajes_no_leidos || 0) + 1;
+        chat.mensajes = [msg];
+        chat.updated_at = msg.created_at;
+    }
+};
+onMounted(() => {
+    if (typeof window !== 'undefined' && window.Echo && props.empresaId) {
+        window.Echo.private(`empresa.${props.empresaId}`)
+            .listen('.mensaje.enviado', onMensajeEnviado);
+    }
+});
+onBeforeUnmount(() => {
+    if (typeof window !== 'undefined' && window.Echo && props.empresaId) {
+        window.Echo.private(`empresa.${props.empresaId}`)
+            .stopListening('.mensaje.enviado', onMensajeEnviado);
+    }
+});
 const filteredChats = computed(() => {
     const query = searchQuery.value.toLowerCase().trim();
-    if (!query) return props.chats;
-    return props.chats.filter(chat => {
+    if (!query) return chatsList.value;
+    return chatsList.value.filter(chat => {
         const empresa = getOtraEmpresa(chat).toLowerCase();
         const material = (chat.publicacion?.nombre || '').toLowerCase();
         const mensaje = (chat.mensajes?.[0]?.contenido || chat.mensaje || '').toLowerCase();
         return empresa.includes(query) || material.includes(query) || mensaje.includes(query);
     });
 });
+
+
 
 function getOtraEmpresa(chat: any): string {
     const esOrigen = chat.idEmpresaOrigen === props.empresaId;
@@ -158,7 +189,12 @@ function getLastMessageTime(chat: any): string {
                         </div>
 
                         <div class="shrink-0 flex items-center gap-2">
-                            <CheckCheck v-if="chat.mensajes?.[0]?.leido && chat.mensajes?.[0]?.idEmisora === empresaId"
+                            <span v-if="chat.mensajes_no_leidos > 0"
+                                class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">
+                                {{ chat.mensajes_no_leidos > 99 ? '99+' : chat.mensajes_no_leidos }}
+                            </span>
+                            <CheckCheck
+                                v-else-if="chat.mensajes?.[0]?.leido && chat.mensajes?.[0]?.idEmisora === empresaId"
                                 class="w-4 h-4 text-blue-500" />
                             <ArrowRight
                                 class="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />

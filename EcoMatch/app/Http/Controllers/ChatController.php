@@ -266,6 +266,10 @@ class ChatController extends Controller
             ->with(['empresa_origen', 'empresa_destino', 'publicacion', 'mensajes' => function ($q) {
                 $q->orderBy('created_at', 'desc')->limit(1);
             }])
+            ->withCount(['mensajes as mensajes_no_leidos' => function ($q) use ($empresaId) {
+                $q->where('leido', false)
+                    ->where('idEmisora', '!=', $empresaId);
+            }])
             ->orderByDesc('updated_at')
             ->get();
 

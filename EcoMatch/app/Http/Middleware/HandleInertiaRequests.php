@@ -19,9 +19,13 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
 
         $notificacionesBloqueo = [];
+        $mensajesNoLeidos = 0;
+
         if ($user && $user->idempresa) {
+            $empresaId = $user->idempresa;
+
             $notificacionesBloqueo = \App\Models\NotificacionBloqueo::with('bloqueadora')
-                ->where('idempresa_destinataria', $user->idempresa)
+                ->where('idempresa_destinataria', $empresaId)
                 ->where('leida', false)
                 ->orderBy('created_at', 'desc')
                 ->get()
@@ -34,6 +38,17 @@ class HandleInertiaRequests extends Middleware
                     ];
                 })
                 ->toArray();
+
+            $mensajesNoLeidos = \App\Models\Mensaje::where('leido', false)
+                ->where('idEmisora', '!=', $empresaId)
+                ->whereHas('solicitud', function ($q) use ($empresaId) {
+                    $q->whereIn('estado', ['Aceptado', 'Completado'])
+                        ->where(function ($sub) use ($empresaId) {
+                            $sub->where('idEmpresaOrigen', $empresaId)
+                                ->orWhere('idEmpresaDestino', $empresaId);
+                        });
+                })
+                ->count();
         }
 
         return [
@@ -50,6 +65,7 @@ class HandleInertiaRequests extends Middleware
             'teams' => fn() => $user?->toUserTeams(includeCurrent: true) ?? [],
             'message' => fn() => $request->session()->get('message'),
             'notificacionesBloqueo' => $notificacionesBloqueo,
+            'mensajesNoLeidos' => $mensajesNoLeidos,
             'reverbConfig' => [
                 'key' => config('broadcasting.connections.reverb.key'),
                 'host' => config('broadcasting.connections.reverb.options.host') ?: parse_url(config('app.url'), PHP_URL_HOST),
