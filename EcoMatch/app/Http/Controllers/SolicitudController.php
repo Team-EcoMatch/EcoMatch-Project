@@ -8,6 +8,7 @@ use App\Models\Bloqueo;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class SolicitudController extends Controller
 {
@@ -106,11 +107,46 @@ class SolicitudController extends Controller
         return redirect()->back()->with('message', 'Solicitud enviada correctamente.');
     }
 
-    public function update(Request $request, int $id)
+        public function update(Request $request, int $id)
     {
         $solicitud = Solicitud::findOrFail($id);
-
         $empresaId = Auth::user()->idempresa;
+
+        $validated = $request->validate([
+            'estado' => 'required|in:Aceptado,Rechazado,Completado,Cancelada',
+        ]);
+
+        // Cancelar: pueden hacerlo tanto la empresa origen como la destino
+        if ($validated['estado'] === 'Cancelada') {
+            if ($empresaId !== $solicitud->idEmpresaOrigen && $empresaId !== $solicitud->idEmpresaDestino) {
+                abort(403, 'No tiene permiso para cancelar esta solicitud.');
+            }
+
+            if (!in_array($solicitud->estado, ['Pendiente', 'Aceptado'])) {
+                return redirect()->back()->withErrors([
+                    'error' => 'Solo se pueden cancelar solicitudes pendientes o aceptadas.'
+                ]);
+            }
+
+            DB::transaction(function () use ($solicitud) {
+                // Si ya estaba aceptada, devolvemos el stock a la publicación
+                if ($solicitud->estado === 'Aceptado') {
+                    $publicacion = Publicacion::findOrFail($solicitud->idpublicaciones);
+                    $publicacion->cantidad += $solicitud->cantidad;
+
+                    if ($publicacion->estado === 'Agotado' && $publicacion->cantidad > 0) {
+                        $publicacion->estado = 'Disponible';
+                    }
+                    $publicacion->save();
+                }
+
+                $solicitud->update(['estado' => 'Cancelada']);
+            });
+
+            return redirect()->back()->with('message', 'Intercambio cancelado correctamente.');
+        }
+
+        // Aceptar / Rechazar / Completar: exclusivo de la empresa destino
         if ($empresaId !== $solicitud->idEmpresaDestino) {
             abort(403, 'No tiene permiso para modificar esta solicitud.');
         }
@@ -126,10 +162,6 @@ class SolicitudController extends Controller
             ]);
         }
 
-        $validated = $request->validate([
-            'estado' => 'required|in:Aceptado,Rechazado,Completado',
-        ]);
-
         if ($validated['estado'] === 'Aceptado') {
             $publicacion = Publicacion::findOrFail($solicitud->idpublicaciones);
 
@@ -139,16 +171,18 @@ class SolicitudController extends Controller
                 ]);
             }
 
-            $publicacion->cantidad -= $solicitud->cantidad;
-            $publicacion->save();
-
-            if ($publicacion->cantidad <= 0) {
-                $publicacion->estado = 'Agotado';
+            DB::transaction(function () use ($validated, $solicitud, $publicacion) {
+                $publicacion->cantidad -= $solicitud->cantidad;
+                if ($publicacion->cantidad <= 0) {
+                    $publicacion->estado = 'Agotado';
+                }
                 $publicacion->save();
-            }
-        }
 
-        $solicitud->update($validated);
+                $solicitud->update($validated);
+            });
+        } else {
+            $solicitud->update($validated);
+        }
 
         return redirect()->back()->with('message', "Solicitud {$validated['estado']} correctamente.");
     }
