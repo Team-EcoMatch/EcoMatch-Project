@@ -1,13 +1,17 @@
 <a id="top"></a>
-
 <div align="center">
+
 
 <img src="https://img.shields.io/badge/♻️_EcoMatch-Material_Matching_Platform-22c55e?style=for-the-badge&labelColor=0f172a&color=22c55e" alt="EcoMatch banner"/>
 <img src="https://img.shields.io/badge/Economía_Circular-🌱-10b981?style=for-the-badge&labelColor=0f172a"/>
 
 <br/><br/>
 
-<h1>♻️ EcoMatch</h1>
+<p align="center">
+  <a href="https://ecomatch-aabqadbnfcbhanh0.westus-01.azurewebsites.net" target="_blank" rel="noopener noreferrer">
+    <img src="https://github.com/user-attachments/assets/f71d43b0-1392-4a84-be76-db1ec119f9be" alt="ecomatch logo" width="150" height="150" style="border-radius: 4px; vertical-align: middle;">
+  </a>
+</p>
 
 <h3>🌐 Plataforma de matcheo de materiales entre empresas</h3>
 
